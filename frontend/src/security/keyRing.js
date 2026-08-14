@@ -31,6 +31,7 @@ export async function clearSecretKey() {
   await db.delete(STORE_NAME, LOCAL_KEY);
   localStorage.removeItem("electorEmail");
   localStorage.removeItem("electorName");
+  localStorage.removeItem("electorPublicKey");
   localStorage.removeItem("keyCreatedAt");
 }
 

@@ -14,11 +14,10 @@ export default function Voters() {
 
   const visibleElectors = useMemo(() => {
     const needle = query.toLowerCase();
-    return electors.filter((elector) => {
+    return electors.filter((elector) => elector.approved).filter((elector) => {
       return (
         elector.displayName?.toLowerCase().includes(needle) ||
-        elector.email?.toLowerCase().includes(needle) ||
-        elector.publicKey?.toLowerCase().includes(needle)
+        elector.email?.toLowerCase().includes(needle)
       );
     });
   }, [electors, query]);
@@ -28,7 +27,7 @@ export default function Voters() {
       <section className="page-header">
         <div>
           <h1>Voter Roll</h1>
-          <p className="simple-note">Public election roll and key binding status.</p>
+          <p className="simple-note">Approved voter roll and key binding status.</p>
         </div>
       </section>
 
@@ -40,7 +39,7 @@ export default function Voters() {
             id="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="name, email, or public key"
+            placeholder="name or email"
           />
         </div>
 

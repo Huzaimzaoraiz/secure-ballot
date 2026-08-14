@@ -9,10 +9,11 @@ export default function ProtectedRoute({ children }) {
   useEffect(() => {
     async function inspectKey() {
       const privateKey = await readSecretKey();
+      const token = localStorage.getItem("voterToken");
       const createdAt = Number(localStorage.getItem("keyCreatedAt") || "0");
       const expired = createdAt && Date.now() - createdAt > 12 * 60 * 60 * 1000;
 
-      setAllowed(Boolean(privateKey) && !expired);
+      setAllowed(Boolean(token) && Boolean(privateKey) && !expired);
       setReady(true);
     }
 
@@ -27,9 +28,9 @@ export default function ProtectedRoute({ children }) {
     return (
       <div className="empty">
         <h2>No local voting key</h2>
-        <p>Claim access from the registered voter page before opening the ballot.</p>
+        <p>Login as an approved voter before opening the ballot.</p>
         <Link className="btn btn-primary" to="/claim">
-          Claim access
+          Voter login
         </Link>
       </div>
     );

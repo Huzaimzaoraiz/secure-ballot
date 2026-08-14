@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchElectors, fetchGate, registerElector, setGate } from "../../api/electionApi";
+import {
+  addContest,
+  approveVoter,
+  fetchAdminContests,
+  fetchElectors,
+  fetchElection,
+  removeContest,
+  setElectionPhase,
+} from "../../api/electionApi";
 
 export default function AdminDashboard() {
-  const [gate, setGateState] = useState(null);
+  const [election, setElectionState] = useState(null);
   const [electors, setElectors] = useState([]);
-  const [form, setForm] = useState({ displayName: "", email: "" });
+  const [contests, setContests] = useState([]);
+  const [contestForm, setContestForm] = useState({ title: "", candidates: "" });
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -18,11 +27,16 @@ export default function AdminDashboard() {
 
   async function refreshDesk() {
     try {
-      const [gateState, roll] = await Promise.all([fetchGate(), fetchElectors(true)]);
-      setGateState(gateState);
+      const [electionState, roll, ballot] = await Promise.all([
+        fetchElection(),
+        fetchElectors(true),
+        fetchAdminContests(),
+      ]);
+      setElectionState(electionState);
       setElectors(roll);
+      setContests(ballot);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load admin desk.");
+      setError(err.response?.data?.message || "Could not load admin panel.");
     }
   }
 
@@ -31,26 +45,57 @@ export default function AdminDashboard() {
     setNotice("");
 
     try {
-      await setGate(kind, open);
+      await setElectionPhase(kind, open);
       await refreshDesk();
       setNotice(`${kind === "registration" ? "Registration" : "Voting"} is now ${open ? "open" : "closed"}.`);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not update gate.");
+      setError(err.response?.data?.message || "Could not update election.");
     }
   }
 
-  async function addElector(event) {
+  async function approve(id) {
+    setError("");
+    setNotice("");
+
+    try {
+      await approveVoter(id);
+      await refreshDesk();
+      setNotice("Voter approved.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not approve voter.");
+    }
+  }
+
+  async function createContest(event) {
     event.preventDefault();
     setError("");
     setNotice("");
 
     try {
-      await registerElector(form);
-      setForm({ displayName: "", email: "" });
+      const candidates = contestForm.candidates
+        .split("\n")
+        .map((name) => name.trim())
+        .filter(Boolean);
+
+      await addContest({ title: contestForm.title, candidates });
+      setContestForm({ title: "", candidates: "" });
       await refreshDesk();
-      setNotice("Elector added to the roll.");
+      setNotice("Contest added.");
     } catch (err) {
-      setError(err.response?.data?.message || "Could not add elector.");
+      setError(err.response?.data?.message || "Could not add contest.");
+    }
+  }
+
+  async function deleteContest(id) {
+    setError("");
+    setNotice("");
+
+    try {
+      await removeContest(id);
+      await refreshDesk();
+      setNotice("Contest removed.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not remove contest.");
     }
   }
 
@@ -69,8 +114,8 @@ export default function AdminDashboard() {
     <>
       <section className="page-header">
         <div>
-          <h1>Election Desk</h1>
-          <p className="simple-note">Manage phases and register voters.</p>
+          <h1>Admin Panel</h1>
+          <p className="simple-note">Approve voters, build the ballot, and control election phases.</p>
         </div>
         <Link className="btn" to="/admin/results">
           Results
@@ -83,62 +128,61 @@ export default function AdminDashboard() {
       <div className="grid-two">
         <section className="simple-panel">
           <h2>Phase controls</h2>
-          {!gate ? (
-            <p className="muted">Loading...</p>
-          ) : (
-            <div className="phase-controls">
-              <PhaseToggle
-                label="Registration"
-                open={gate.registrationOpen}
-                onOpen={() => changeGate("registration", true)}
-                onClose={() => changeGate("registration", false)}
-              />
-              <PhaseToggle
-                label="Voting"
-                open={gate.votingOpen}
-                onOpen={() => changeGate("voting", true)}
-                onClose={() => changeGate("voting", false)}
-              />
-            </div>
-          )}
+          <div className="phase-controls">
+            <PhaseToggle
+              label="Registration"
+              open={election?.registrationOpen}
+              loading={!election}
+              onOpen={() => changeGate("registration", true)}
+              onClose={() => changeGate("registration", false)}
+            />
+            <PhaseToggle
+              label="Voting"
+              open={election?.votingOpen}
+              loading={!election}
+              onOpen={() => changeGate("voting", true)}
+              onClose={() => changeGate("voting", false)}
+            />
+          </div>
         </section>
 
         <section className="simple-panel">
-          <h2>Add elector</h2>
-          <form onSubmit={addElector}>
+          <h2>Add contest</h2>
+          <form onSubmit={createContest}>
             <div className="form-group">
-              <label htmlFor="displayName">Name</label>
+              <label htmlFor="contestTitle">Contest title</label>
               <input
-                id="displayName"
-                value={form.displayName}
-                onChange={(event) => setForm({ ...form, displayName: event.target.value })}
+                id="contestTitle"
+                value={contestForm.title}
+                onChange={(event) => setContestForm({ ...contestForm, title: event.target.value })}
                 required
               />
             </div>
             <div className="form-group">
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                type="email"
-                value={form.email}
-                onChange={(event) => setForm({ ...form, email: event.target.value })}
+              <label htmlFor="candidates">Candidates, one per line</label>
+              <textarea
+                id="candidates"
+                value={contestForm.candidates}
+                onChange={(event) => setContestForm({ ...contestForm, candidates: event.target.value })}
                 required
               />
             </div>
-            <button className="btn btn-primary">Register elector</button>
+            <button className="btn btn-primary">Add contest</button>
           </form>
         </section>
       </div>
 
       <section className="simple-panel">
-        <h2>Roll summary</h2>
+        <h2>Voter approvals</h2>
         <div className="table-wrapper">
           <table>
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Email</th>
-                <th>Status</th>
+                <th>Approval</th>
+                <th>Key</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -146,9 +190,57 @@ export default function AdminDashboard() {
                 <tr key={elector._id || elector.email}>
                   <td>{elector.displayName}</td>
                   <td>{elector.email}</td>
-                  <td>{elector.publicKey ? "key bound" : "waiting"}</td>
+                  <td>{elector.approved ? "approved" : "pending"}</td>
+                  <td>{elector.publicKey ? "bound" : "not bound"}</td>
+                  <td>
+                    <button className="btn" disabled={elector.approved} onClick={() => approve(elector._id)}>
+                      Approve
+                    </button>
+                  </td>
                 </tr>
               ))}
+              {!electors.length && (
+                <tr>
+                  <td colSpan="5" className="loading">
+                    No voters yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="simple-panel">
+        <h2>Ballot setup</h2>
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Contest</th>
+                <th>Candidates</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contests.map((contest) => (
+                <tr key={contest._id}>
+                  <td>{contest.title}</td>
+                  <td>{contest.candidates.join(", ")}</td>
+                  <td>
+                    <button className="btn btn-danger" onClick={() => deleteContest(contest._id)}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!contests.length && (
+                <tr>
+                  <td colSpan="3" className="loading">
+                    No contests configured.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -157,19 +249,23 @@ export default function AdminDashboard() {
   );
 }
 
-function PhaseToggle({ label, open, onOpen, onClose }) {
+function PhaseToggle({ label, open, loading, onOpen, onClose }) {
+  const isOpen = Boolean(open);
+
   return (
     <div className="phase-row">
       <div>
         <strong>{label}</strong>
-        <span className={`badge ${open ? "badge-solved" : ""}`}>{open ? "open" : "closed"}</span>
+        <span className={`badge ${isOpen ? "badge-solved" : ""}`}>
+          {loading ? "checking" : isOpen ? "open" : "closed"}
+        </span>
       </div>
       <div className="page-actions">
-        <button className="btn btn-primary" disabled={open} onClick={onOpen}>
-          Open
+        <button className="btn btn-primary" disabled={loading || isOpen} onClick={onOpen}>
+          Start {label.toLowerCase()}
         </button>
-        <button className="btn btn-danger" disabled={!open} onClick={onClose}>
-          Close
+        <button className="btn btn-danger" disabled={loading || !isOpen} onClick={onClose}>
+          Stop {label.toLowerCase()}
         </button>
       </div>
     </div>

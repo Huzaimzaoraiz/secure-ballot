@@ -1,12 +1,55 @@
-# React + Vite
+# SecureBallot Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This folder contains the React frontend for SecureBallot.
 
-Currently, two official plugins are available:
+The application provides:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- Voter registration with email and password
+- Voter login after admin approval
+- Local voting key generation in the browser
+- Backend-driven ballot rendering
+- Anonymous ballot submission using a Linkable Ring Signature
+- Admin login, voter approval, ballot setup, phase controls, and results
 
-## Expanding the ESLint configuration
+## Development
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Create `frontend/.env`:
+
+```env
+VITE_BACKEND_URL=http://localhost:3000
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Run the development server:
+
+```bash
+npm run dev
+```
+
+Build for production:
+
+```bash
+npm run build
+```
+
+Run lint checks:
+
+```bash
+npm run lint
+```
+
+## Main Screens
+
+- `/`: voter registration and voter login
+- `/vote`: approved voter ballot screen
+- `/voters`: approved voter roll
+- `/admin/login`: admin login route
+- `/admin/dashboard`: voter approvals, contest setup, and election phase controls
+- `/admin/results`: election results
+
+The admin login route is intentionally not linked in the public navigation unless an admin session already exists.

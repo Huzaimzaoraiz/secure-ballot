@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const Admin = require("../models/admin.js");
 const Ballot = require("../models/ballot.js");
+const Contest = require("../models/contest.js");
 const PollState = require("../models/pollState.js");
 
 const SECRET = process.env.JWT_SECRET || "supersecretadminjwtkey";
@@ -69,10 +70,41 @@ async function voting(req, res) {
   }
 }
 
+async function updateElection(req, res) {
+  try {
+    const state = await getState();
+
+    if (typeof req.body.registrationOpen === "boolean") {
+      state.registrationOpen = req.body.registrationOpen;
+    }
+
+    if (typeof req.body.votingOpen === "boolean") {
+      state.votingOpen = req.body.votingOpen;
+    }
+
+    await state.save();
+
+    res.json({
+      registrationOpen: state.registrationOpen,
+      votingOpen: state.votingOpen,
+    });
+  } catch (error) {
+    console.error("election update:", error);
+    res.status(500).json({ message: "Could not update election" });
+  }
+}
+
 async function results(req, res) {
   try {
-    const ballots = await Ballot.find({});
+    const [ballots, contests] = await Promise.all([Ballot.find({}), Contest.find({ active: true })]);
     const results = {};
+
+    for (const contest of contests) {
+      results[contest.title] = {};
+      for (const candidate of contest.candidates) {
+        results[contest.title][candidate] = 0;
+      }
+    }
 
     for (const ballot of ballots) {
       for (const post in ballot.choices) {
@@ -89,4 +121,4 @@ async function results(req, res) {
   }
 }
 
-module.exports = { login, registration, results, status, voting };
+module.exports = { login, registration, results, status, updateElection, voting };

@@ -1,42 +1,24 @@
 import { useEffect, useState } from "react";
-import { fetchGate, requestRing, submitBallot } from "../api/electionApi";
+import { fetchBallotSchema, fetchElection, requestRing, submitBallot } from "../api/electionApi";
 import { publicKeyFromPrivate, readSecretKey } from "../security/keyRing";
 import { sealBallot } from "../security/ringSeal";
 
-const contests = [
-  {
-    title: "Cafeteria Quality Assurance Lead",
-    candidates: ["Aarav Mehta", "Riya Verma", "Kabir Shah"],
-  },
-  {
-    title: "Head of Campus Events",
-    candidates: ["Tanya Rao", "Nikhil Jain"],
-  },
-  {
-    title: "Library Resource Coordinator",
-    candidates: ["Sneha Kapoor", "Ishaan Tripathi", "Meera Sinha"],
-  },
-  {
-    title: "Digital Infrastructure Lead",
-    candidates: ["Arjun Das", "Zoya Mishra"],
-  },
-  {
-    title: "Sports and Wellness Facilitator",
-    candidates: ["Vihaan Roy", "Diya Nair"],
-  },
-];
-
 export default function VotePage() {
   const [choices, setChoices] = useState({});
-  const [gate, setGate] = useState(null);
+  const [contests, setContests] = useState([]);
+  const [election, setElection] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchGate()
-      .then(setGate)
-      .catch(() => setError("Could not load election status."));
+    async function load() {
+      const [electionState, ballot] = await Promise.all([fetchElection(), fetchBallotSchema()]);
+      setElection(electionState);
+      setContests(ballot);
+    }
+
+    load().catch(() => setError("Could not load ballot."));
   }, []);
 
   function markChoice(contest, candidate) {
@@ -49,8 +31,12 @@ export default function VotePage() {
     setNotice("");
 
     try {
-      if (!gate?.votingOpen) {
+      if (!election?.votingOpen) {
         throw new Error("Voting is closed.");
+      }
+
+      if (!contests.length) {
+        throw new Error("No ballot has been configured.");
       }
 
       if (Object.keys(choices).length !== contests.length) {
@@ -77,7 +63,7 @@ export default function VotePage() {
     }
   }
 
-  if (!gate) {
+  if (!election) {
     return <div className="loading">Loading ballot...</div>;
   }
 
@@ -86,29 +72,34 @@ export default function VotePage() {
       <section className="page-header">
         <div>
           <h1>Ballot</h1>
-          <p className="simple-note">
-            Signed locally as {localStorage.getItem("electorName") || "registered elector"}.
-          </p>
+          <p className="simple-note">Signed locally as {localStorage.getItem("electorName") || "registered voter"}.</p>
         </div>
-        <span className={`badge ${gate.votingOpen ? "badge-solved" : ""}`}>
-          voting {gate.votingOpen ? "open" : "closed"}
+        <span className={`badge ${election.votingOpen ? "badge-solved" : ""}`}>
+          voting {election.votingOpen ? "open" : "closed"}
         </span>
       </section>
 
       {error && <div className="flash flash-error">{error}</div>}
       {notice && <div className="flash flash-success">{notice}</div>}
 
-      {!gate.votingOpen && (
+      {!election.votingOpen && (
         <div className="empty">
           <h2>Voting is closed</h2>
-          <p>The admin desk has not opened the ballot window.</p>
+          <p>The admin has not opened the ballot window.</p>
         </div>
       )}
 
-      {gate.votingOpen && (
+      {election.votingOpen && !contests.length && (
+        <div className="empty">
+          <h2>No ballot configured</h2>
+          <p>An admin must add contests and candidates before voting can begin.</p>
+        </div>
+      )}
+
+      {election.votingOpen && contests.length > 0 && (
         <>
           {contests.map((contest) => (
-            <section className="simple-panel" key={contest.title}>
+            <section className="simple-panel" key={contest._id || contest.title}>
               <h2>{contest.title}</h2>
               <div className="choice-list">
                 {contest.candidates.map((candidate) => (
@@ -131,9 +122,7 @@ export default function VotePage() {
 
           <section className="simple-panel">
             <h2>Submit</h2>
-            <p className="muted">
-              The browser will request a ring, seal your choices, and send only the anonymous proof.
-            </p>
+            <p className="muted">Your browser will sign this ballot locally and send only the anonymous proof.</p>
             <button className="btn btn-primary" onClick={castBallot} disabled={busy}>
               {busy ? "Casting..." : "Cast ballot"}
             </button>

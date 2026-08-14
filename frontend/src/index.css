@@ -163,6 +163,28 @@ textarea {
   width: 100%;
 }
 
+.form-group textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.access-status {
+  margin-top: 16px;
+}
+
+.auth-switch {
+  color: #a0a0a0;
+  margin: 18px 0 0;
+  text-align: center;
+}
+
+.key-actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 14px;
+}
+
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {

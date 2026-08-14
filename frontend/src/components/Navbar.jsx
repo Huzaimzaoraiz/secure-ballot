@@ -15,16 +15,19 @@ export default function Navbar() {
         SecureBallot
       </Link>
       <nav className="navbar-links">
-        <NavLink to="/">Claim</NavLink>
+        <NavLink to="/login">Login</NavLink>
+        <NavLink to="/register">Register</NavLink>
         <NavLink to="/vote">Ballot</NavLink>
         <NavLink to="/voters">Roll</NavLink>
-        <NavLink to="/admin/dashboard">Admin</NavLink>
         {adminToken ? (
-          <button className="link-button" onClick={closeAdminSession}>
-            Logout
-          </button>
+          <>
+            <NavLink to="/admin/dashboard">Admin</NavLink>
+            <button className="link-button" onClick={closeAdminSession}>
+              Logout
+            </button>
+          </>
         ) : (
-          <NavLink to="/admin/login">Login</NavLink>
+          <NavLink to="/admin/login">Admin Login</NavLink>
         )}
       </nav>
     </header>

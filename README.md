@@ -1,86 +1,167 @@
-# 🗳️ Anonymous Voting System using Linkable Ring Signatures (LRS)
+# SecureBallot
 
-A secure, privacy-preserving voting platform built with Node.js and React. It enables anonymous yet verifiable voting using Linkable Ring Signatures, designed for institutional or community-based elections.
+SecureBallot is a full-stack anonymous voting system built with React, Node.js, Express, and MongoDB. It uses Linkable Ring Signatures to allow approved voters to cast anonymous ballots while still preventing duplicate voting.
 
-🔗 **Live Demo**: [Click to visit](https://secure-vote-frontend.onrender.com)
+The system is designed around a controlled election workflow. Voters register with an email and password, administrators approve voter accounts, administrators create the ballot, and approved voters cast signed anonymous votes from their browser.
 
----
+## Features
 
-## 🔍 Overview
+- Email and password registration for voters
+- Admin approval before a voter can participate
+- Admin-managed ballot contests and candidates
+- Anonymous voting with Linkable Ring Signatures
+- Duplicate vote detection using a linkability tag
+- Backend validation for ballot choices
+- Input validation and request sanitization against common NoSQL injection payloads
+- Admin controls for registration and voting phases
+- Results view based on accepted anonymous ballots
 
-This system allows users to cast votes anonymously while ensuring that no one can vote more than once. Authentication is currently handled via **Google OAuth** as a temporary workaround, due to integration challenges with Azure Active Directory (AAD) for domain-restricted login. The intended setup is to allow only IIT Patna users to vote via institutional authentication.
+## Architecture
 
-Votes are cryptographically signed using Linkable Ring Signatures (LRS), ensuring:
-- Anonymity: No one can trace a vote back to a voter.
-- Linkability: Multiple votes from the same user can be detected and rejected.
+```text
+frontend/
+  React application for voters and administrators
 
----
+backend/
+  Express API, MongoDB models, authentication, election controls, and signature verification
+```
 
-## ✨ Features
+Main backend areas:
 
-- 🔒 Anonymous voting using Linkable Ring Signatures
-- ✅ One-vote enforcement via linkability tags
-- 👤 Google OAuth authentication
-- 🛡️ Rate limiting and input validation to prevent abuse
-- ⚙️ Admin-only control panel to open/close registration and voting process
-- 📊 Real-time vote counting and result display(admin only- when voting and registration closed)
-- ⚠️ Users must vote using the **same device and browser** they registered from
+- `controllers/admin.js`: admin login, phase controls, and result counting
+- `controllers/roll.js`: voter registration, login, approval support, key binding, and ring generation
+- `controllers/contest.js`: ballot contest and candidate management
+- `controllers/ballotBox.js`: ballot validation, signature verification, and vote storage
+- `services/lrs.js`: Linkable Ring Signature verification
+- `middlewares/cleanReq.js`: rejects suspicious request keys such as `$` and dotted fields
+- `middlewares/requireAdmin.js`: protects admin-only routes
+- `middlewares/requireUser.js`: protects voter-only actions
 
----
+## Voting Flow
 
-## 🔐 Authentication Notes
+1. A voter registers with name, email, and password.
+2. An administrator approves the voter.
+3. The voter logs in after approval.
+4. The browser creates a local cryptographic keypair.
+5. The public key is stored on the server; the private key stays in the browser.
+6. An administrator creates contests and candidates.
+7. When voting opens, the voter selects candidates.
+8. The frontend requests a ring of public keys from the backend.
+9. The frontend signs the ballot with a Linkable Ring Signature.
+10. The backend verifies the signature and validates the choices.
+11. The backend rejects duplicate linkability tags.
+12. The accepted ballot is stored without the voter identity.
 
-The platform was originally designed for **domain-specific login** (e.g., `@iitp.ac.in`) via Azure AD. However, due to enterprise-level limitations and configuration restrictions, we’ve temporarily switched to Google OAuth.
+## API Overview
 
-Domain-specific login remains a planned feature for production.
+### Public and Voter Routes
 
----
+```text
+GET  /api/election
+GET  /api/voters
+POST /api/voters
+POST /api/auth/voters/login
+PUT  /api/voters/me/key
+POST /api/rings
+GET  /api/contests
+GET  /api/ballots/schema
+POST /api/ballots
+```
 
-## 🧠 How Anonymous Voting Works (LRS - Brief)
+### Admin Routes
 
-- Each user participates in a cryptographic “ring” of public keys.
-- When casting a vote, they sign it with a **Linkable Ring Signature**, proving they're part of the group without revealing their identity.
-- A unique **linkability tag** prevents multiple votes from the same user without compromising anonymity.
+```text
+POST   /api/auth/admin/login
+PATCH  /api/election
+GET    /api/admin/voters
+PATCH  /api/voters/:id/approval
+POST   /api/contests
+DELETE /api/contests/:id
+GET    /api/results
+```
 
----
+## Environment Variables
 
-## 🛠️ Challenges & Insights
+Create `backend/.env`:
 
-This project demanded solving real-world cryptographic and engineering problems:
-- Building secure and correct LRS logic (curve operations, randomness, linking, ring generation)
-- Handling cryptographic identity on the frontend without leaking sensitive data
-- Bridging OAuth and anonymous voting while preserving integrity
-- Implementing admin dashboard with control of voting process
-- Integrating security middleware (rate limiting, validation, helmet)
+```env
+PORT=3000
+MONGO_URI=mongodb://127.0.0.1:27017/securevote
+JWT_SECRET=replace_with_a_strong_secret
+FRONTEND_ORIGIN=http://localhost:5173
+```
 
----
+Create `frontend/.env`:
 
-## 📚 What I Learned
+```env
+VITE_BACKEND_URL=http://localhost:3000
+```
 
-- Practical application of **elliptic curve cryptography** (secp256k1)
-- Deep understanding of **Linkable Ring Signatures**
-- Building secure, full-stack systems with both **usability and anonymity**
-- OAuth 2.0 integrations mechanisms
-- Frontend-crypto interactions and secure identity management
-- Real-world project planning and tradeoff decisions
-- Deploying a full stack project and connecting client and server, cors and more..
+## Local Setup
 
----
+Install backend dependencies:
 
-## ⚙️ Tech Stack
+```bash
+cd backend
+npm install
+```
 
-- **Frontend**: React, TailwindCSS
-- **Backend**: Node.js, Express
-- **Cryptography**: elliptic.js (`secp256k1`), crypto
-- **Authentication**: Google OAuth 2.0
-- **Security**: express-rate-limit, express-validator, helmet, CORS
+Install frontend dependencies:
 
----
+```bash
+cd ../frontend
+npm install
+```
 
-## 👨‍💼 Admin Access
+Start MongoDB locally, then create the first admin account:
 
-An admin-only dashboard exists for election management and result handling. It is accessible only to authorized users and not exposed via public routes.
+```bash
+cd ../backend
+node run.js
+```
 
----
+Start the backend:
 
-> Built with security, privacy, and purpose in mind — this system is a personal initiative to explore advanced cryptographic systems in real applications.
+```bash
+node server.js
+```
+
+Start the frontend in another terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:5173
+```
+
+## Default Admin Seed
+
+The development seed script creates or updates this admin account:
+
+```text
+email: admin@test.com
+password: admin123
+```
+
+Change this before using the project outside local development.
+
+## Security Notes
+
+- Voter passwords are hashed with bcrypt before storage.
+- Admin and voter sessions use JWTs.
+- Admin-only actions require a valid admin token.
+- Voter key binding requires a valid approved voter token.
+- Request payloads are checked for suspicious keys commonly used in NoSQL injection attempts.
+- Ballot submissions are validated against the backend-managed contest list.
+- The private voting key remains in the browser and is not sent to the backend.
+
+## Limitations
+
+- The browser that creates the private voting key must be used to vote.
+- This is an educational implementation of Linkable Ring Signature voting and should be audited before production use.
+- Operational protections such as HTTPS, deployment hardening, monitoring, and database access controls must be configured separately.

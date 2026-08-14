@@ -15,7 +15,9 @@ const App = () => {
       <main className="container">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/claim" element={<Home mode="claim" />} />
+          <Route path="/login" element={<Home />} />
+          <Route path="/claim" element={<Home />} />
+          <Route path="/register" element={<Home mode="register" />} />
           <Route
             path="/vote"
             element={
